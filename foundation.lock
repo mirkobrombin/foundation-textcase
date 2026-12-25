@@ -1,0 +1,8 @@
+format foundation.lock/v1
+root textcase 0.1.0
+target linux
+package unicode 0.1.2 sha256:7079d01cfae0c1e5721894214e349c03826692a3f7db05c18eec936cdad484f7 registry foundation
+package vec 0.1.1 sha256:807efa5e5ae85ba623be9be18ddd394d797cafe400a2fd752afbc3e5842d3bbb registry foundation
+edge textcase unicode
+edge textcase vec
+edge unicode vec

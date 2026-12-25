@@ -1,0 +1,51 @@
+package textcase
+
+fn words(value String) String {
+    const all = Words(value)
+    var out = ""
+    all.Each(fn(at usize, word String) void capture(&out) {
+        out += "[" + word + "]"
+    })
+    out
+}
+
+test "names are cut into words" {
+    const cases = [
+        "myLongName", "[my][Long][Name]", "MyLongName", "[My][Long][Name]",
+        "my_long-name", "[my][long][name]", "HTTPServer", "[HTTP][Server]",
+        "parseURL", "[parse][URL]", "XMLHttpRequest", "[XML][Http][Request]",
+        "  a  b ", "[a][b]", "", "", "__", "", "ABC", "[ABC]", "aB", "[a][B]",
+        "utf8String", "[utf8][String]", "x86_64", "[x86][64]",
+        "SHA256Sum", "[SHA256][Sum]", "ID3v2Tag", "[ID3v2][Tag]",
+        "éÉcole", "[é][École]", "naïveÜber", "[naïve][Über]",
+        "日本語Text", "[日本語Text]", "don't", "[don][t]",
+        "3DModel", "[3D][Model]", "2nd", "[2nd]"
+    ]
+    var at usize = 0
+    while at < 40 {
+        if words(cases[at]) != cases[at + 1] {
+            panic(cases[at] + " is " + words(cases[at]))
+        }
+        at += 2
+    }
+}
+
+test "names are written in every way" {
+    const names = [
+        "myLongName", "MyLongName", "my_long_name", "MY_LONG_NAME",
+        "my-long-name", "My Long Name", "My-Long-Name", "my long  name!"
+    ]
+    for name in names {
+        expect(Snake(name) == "my_long_name")
+        expect(Shout(name) == "MY_LONG_NAME")
+        expect(Kebab(name) == "my-long-name")
+        expect(Train(name) == "My-Long-Name")
+        expect(Camel(name) == "myLongName")
+        expect(Pascal(name) == "MyLongName")
+        expect(Title(name) == "My Long Name")
+        expect(Sentence(name) == "My long name")
+    }
+    expect(Pascal("élan vital") == "ÉlanVital")
+    expect(Snake("ÉlanVital") == "élan_vital")
+    expect(Snake("") == "" && Camel("X") == "x" && Pascal("ßa") == "Ssa")
+}

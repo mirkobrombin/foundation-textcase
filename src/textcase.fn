@@ -1,0 +1,152 @@
+package textcase
+
+import std.text
+import unicode
+import vec
+
+// What a character is for the borders of words.
+enum sort {
+    small
+    capital
+    digit
+    letter
+    other
+}
+
+fn sortOf(code u64) sort {
+    if !unicode.IsLetter(code) {
+        if unicode.IsNumber(code) || unicode.IsMark(code) return .digit
+        return .other
+    }
+    var one = vec.NewWords()
+    one.Push(code)
+    const letter = unicode.FromCodes(one)
+    if unicode.Lower(letter) != letter return .capital
+    if unicode.Upper(letter) != letter return .small
+    .letter
+}
+
+// Cuts a name into its words: at everything that is no letter and no digit, at
+// a capital after a small letter, and before the last capital of a row that a
+// small letter follows, so that `HTTPServer` is `HTTP` and `Server`. Digits
+// stay with the word before them.
+fn Words(value String) vec.Vec<String> {
+    const codes = unicode.Codes(value)
+    var out = vec.New<String>()
+    var word = vec.NewWords()
+    var before = sort.other
+    var at usize = 0
+    while at < codes.Len() {
+        const code = codes.At(at)
+        const now = sortOf(code)
+        at += 1
+        const isHump = now == .capital && before == .small
+        var isLast = false
+        if now == .capital && before == .capital && at < codes.Len() {
+            isLast = sortOf(codes.At(at)) == .small
+        }
+        if (now == .other || isHump || isLast) && !word.IsEmpty() {
+            out.Push(unicode.FromCodes(word))
+            word = vec.NewWords()
+        }
+        if now != .other {
+            word.Push(code)
+        }
+        // A digit does not hide what stood before it: `utf8String` is two.
+        if now != .digit || before == .other {
+            before = now
+        }
+    }
+    if !word.IsEmpty() {
+        out.Push(unicode.FromCodes(word))
+    }
+    out
+}
+
+// How to write a word of a name.
+enum form {
+    lower
+    upper
+    capital
+}
+
+fn written(word String, form form) String {
+    match form {
+        lower: unicode.Lower(word)
+        upper: unicode.Upper(word)
+        capital: capitalized(word)
+    }
+}
+
+fn capitalized(word String) String {
+    const codes = unicode.Codes(word)
+    var first = vec.NewWords()
+    var rest = vec.NewWords()
+    var at usize = 0
+    while at < codes.Len() {
+        if at == 0 {
+            first.Push(codes.At(at))
+        } else {
+            rest.Push(codes.At(at))
+        }
+        at += 1
+    }
+    unicode.Title(unicode.FromCodes(first)) +
+        unicode.Lower(unicode.FromCodes(rest))
+}
+
+fn joined(value String, by String, first form, others form) String {
+    const words = Words(value)
+    var out = ""
+    words.Each(
+        fn(at usize, word String) void capture(by, first, others, &out) {
+            if at == 0 {
+                out = written(word, first)
+                return
+            }
+            const next = written(word, others)
+            out += text.Copy(by) + next
+        }
+    )
+    out
+}
+
+// Writes a name as `my_long_name`.
+fn Snake(value String) String {
+    joined(value, "_", .lower, .lower)
+}
+
+// Writes a name as `MY_LONG_NAME`.
+fn Shout(value String) String {
+    joined(value, "_", .upper, .upper)
+}
+
+// Writes a name as `my-long-name`.
+fn Kebab(value String) String {
+    joined(value, "-", .lower, .lower)
+}
+
+// Writes a name as `My-Long-Name`, as heads of HTTP are.
+fn Train(value String) String {
+    joined(value, "-", .capital, .capital)
+}
+
+// Writes a name as `myLongName`.
+fn Camel(value String) String {
+    joined(value, "", .lower, .capital)
+}
+
+// Writes a name as `MyLongName`.
+fn Pascal(value String) String {
+    joined(value, "", .capital, .capital)
+}
+
+// Writes a name as `My Long Name`.
+fn Title(value String) String {
+    joined(value, " ", .capital, .capital)
+}
+
+// Writes a name as `My long name`.
+fn Sentence(value String) String {
+    joined(value, " ", .capital, .lower)
+}
